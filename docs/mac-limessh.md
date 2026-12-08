@@ -6,7 +6,7 @@ Run `limessh` for a Windows shell or `limessh chat` for Glittering Inferno in yo
 
 1. Sign in to GitHub CLI on both machines with the same account. On your Mac, create a private repository with `gh repo create limessh-sessions --private`. Sharing uses one repository Actions variable, `LIMESSH_SESSION`. The Windows account needs write access to variables and the Mac needs read access. Repository collaborators with sufficient access can read or change the address.
 2. On the Mac, install Python 3 and GitHub CLI. From the LimeNow checkout, run `mkdir -p ~/.local/bin && install -m 755 tools/macos/limessh ~/.local/bin/limessh` and include `~/.local/bin` on your PATH.
-3. On Windows, copy `tools/Share-LimeSshSession.ps1` and `tools/Share-LimeSshSession.cmd` to `I:\Apps\LimeNow\LimeSSH`. Start an enrolled LimeSSH session and double-click **Share-LimeSshSession.cmd**. Repeat the share action when the Windows session address changes. If installed beside the manager, the helper is also available under **[M] Share current session with Mac**.
+3. In the Windows **LimeSSH Remote Access** desktop manager, press **M** once to pair the current GitHub account. On later GeForce NOW sessions, opening the manager publishes the active session address. Retry and Refresh in the open manager also publish the replacement address. Once it shows the sharing confirmation, run `limessh` or `limessh chat` on your Mac. To stop sharing on manager open, remove `I:\Apps\LimeNow\LimeSSH\mac-pairing.txt`.
 
 ## Browser chat
 

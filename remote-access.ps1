@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Start', 'Configure', 'Status', 'Copy', 'Refresh', 'Retry', 'Stop', 'Manage')]
+    [ValidateSet('Start', 'Configure', 'Status', 'Copy', 'Share', 'Refresh', 'Retry', 'Stop', 'Manage')]
     [string]$Action = 'Start',
     [string]$GitHubUser,
     [string[]]$PublicKey,
@@ -23,6 +23,7 @@ if (-not $LimeSshPath) {
 $configPath = Join-Path $InstallRoot 'config.json'
 $knownHostsPath = Join-Path $InstallRoot 'relay_known_hosts'
 $authorizedKeysPath = Join-Path $StateRoot 'authorized_keys'
+$macPairingPath = Join-Path $InstallRoot 'mac-pairing.txt'
 $statusPath = Join-Path $StateRoot 'session.json'
 $hostOutputPath = Join-Path $StateRoot 'host.out'
 $hostErrorPath = Join-Path $StateRoot 'host.err'
@@ -497,12 +498,44 @@ function Restart-LimeSsh {
     return Start-LimeSsh
 }
 
+function Publish-MacSession {
+    param($Status, [switch]$Pair)
+
+    if (-not $status.SessionId) { throw 'Start LimeSSH before sharing a session.' }
+    if ($status.Host -ne 'uptermd.upterm.dev' -or $status.Port -ne 22 -or
+        $status.SessionId -cnotmatch '^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$') {
+        throw 'This Mac client supports sessions on uptermd.upterm.dev port 22.'
+    }
+    $owner = gh api --hostname github.com user --jq .login
+    if ($LASTEXITCODE -ne 0 -or -not $owner) { throw 'Sign in to GitHub CLI first.' }
+    if (-not $Pair -and (Get-Content -LiteralPath $macPairingPath -Raw).Trim() -ne $owner) {
+        throw 'The Windows GitHub account differs from the paired account. Use M to pair this account.'
+    }
+    $repo = "github.com/$owner/limessh-sessions"
+    $visibility = gh repo view $repo --json visibility --jq .visibility
+    if ($LASTEXITCODE -ne 0 -or $visibility -cne 'PRIVATE') {
+        throw "Create a private limessh-sessions repository under $owner first."
+    }
+    gh variable set LIMESSH_SESSION --repo $repo --body $status.SessionId
+    if ($LASTEXITCODE -ne 0) { throw "Could not share the session in $repo." }
+    if ($Pair) {
+        Set-Content -LiteralPath $macPairingPath -Value $owner -Encoding ascii
+    }
+    Write-Host 'Shared the current session. Run limessh or limessh chat on your Mac.'
+}
+
 function Manage-LimeSsh {
+    $lastAttempt = $null
     while ($true) {
         Remove-StaleSessionState
         $status = Get-SessionStatus
         if ($status) {
             Show-ConnectionDetails -Status $status -CopyToClipboard $false
+            if ($lastAttempt -ne $status.SessionId -and (Test-Path -LiteralPath $macPairingPath -PathType Leaf)) {
+                $lastAttempt = $status.SessionId
+                try { Publish-MacSession -Status $status }
+                catch { Write-Warning $_.Exception.Message }
+            }
         }
         else {
             Write-Host ''
@@ -511,10 +544,7 @@ function Manage-LimeSsh {
 
         Write-Host ''
         Write-Host '[C] Copy SSH command'
-        $macShare = Join-Path $InstallRoot 'Share-LimeSshSession.ps1'
-        if (Test-Path -LiteralPath $macShare -PathType Leaf) {
-            Write-Host '[M] Share current session with Mac'
-        }
+        Write-Host '[M] Pair or share with Mac'
         Write-Host '[K] Refresh GitHub keys and restart'
         Write-Host '[R] Retry / restart session'
         Write-Host '[G] Configure enrollment'
@@ -530,10 +560,11 @@ function Manage-LimeSsh {
                 [void](Copy-LimeSshCommand)
             }
             'M' {
-                if (Test-Path -LiteralPath $macShare -PathType Leaf) {
-                    try { & $macShare -InstallRoot $InstallRoot }
-                    catch { Write-Warning $_.Exception.Message }
+                try {
+                    Publish-MacSession -Status $status -Pair
+                    $lastAttempt = $status.SessionId
                 }
+                catch { Write-Warning $_.Exception.Message }
             }
             'K' {
                 [void](Restart-LimeSsh -Reason 'Refreshing configured public keys.')
@@ -676,6 +707,10 @@ try {
         }
         'Copy' {
             Copy-LimeSshCommand
+        }
+        'Share' {
+            Remove-StaleSessionState
+            Publish-MacSession -Status (Get-SessionStatus) -Pair
         }
         'Refresh' {
             Restart-LimeSsh -Reason 'Refreshing configured public keys.'

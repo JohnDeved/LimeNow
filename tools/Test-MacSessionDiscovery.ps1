@@ -1,0 +1,39 @@
+[CmdletBinding()]
+param([string]$Manager = (Join-Path $PSScriptRoot '..\remote-access.ps1'))
+$ErrorActionPreference = 'Stop'
+$root = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('N'))
+$state = Join-Path $root 'state'
+$published = [Collections.Generic.List[string]]::new()
+function gh {
+    $global:LASTEXITCODE = 0
+    switch ($args[0]) {
+        'api' { return 'test-owner' }
+        'repo' { return 'PRIVATE' }
+        'variable' { $published.Add($args[-1]) }
+        default { throw "Unexpected gh invocation: $args" }
+    }
+}
+function Read-Host { return 'Q' }
+try {
+    New-Item -ItemType Directory -Path $state -Force | Out-Null
+    $options = @{
+        Startup = $true
+        StateRoot = $state
+        InstallRoot = $root
+        ConnectionPath = (Join-Path $root 'connection.txt')
+        LimeSshPath = (Get-Process -Id $PID).Path
+    }
+    $status = @{ ProcessId=$PID; Host='uptermd.upterm.dev'; Port=22; SessionId='first'; ShortSshCommand='test' }
+    $path = Join-Path $state 'session.json'
+    $status | ConvertTo-Json | Set-Content -LiteralPath $path
+    & $Manager -Action Manage @options
+    if ($published.Count) { throw 'An unpaired manager published its address.' }
+    & $Manager -Action Share @options
+    $status.SessionId = 'replacement'
+    $status | ConvertTo-Json | Set-Content -LiteralPath $path
+    & $Manager -Action Manage @options
+    if (($published -join ',') -cne 'first,replacement') { throw 'The paired manager did not publish the replacement session.' }
+}
+finally {
+    if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }
+}

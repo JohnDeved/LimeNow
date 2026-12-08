@@ -72,6 +72,7 @@ try {
         }
     }
 
+    & (Join-Path $PSScriptRoot 'Test-MacSessionDiscovery.ps1')
     $manager = Join-Path $PSScriptRoot '..\remote-access.ps1'
     $installRoot = Join-Path $testRoot 'install'
     $stateRoot = Join-Path $testRoot 'state'

@@ -19,6 +19,7 @@ on:
       - tools/Test-PortableToolInstall.ps1
       - tools/Test-Chromium.ps1
       - tools/Test-RemoteAccessManager.ps1
+      - tools/Test-MacSessionDiscovery.ps1
   push:
     branches:
       - main
@@ -38,6 +39,7 @@ on:
       - tools/Test-PortableToolInstall.ps1
       - tools/Test-Chromium.ps1
       - tools/Test-RemoteAccessManager.ps1
+      - tools/Test-MacSessionDiscovery.ps1
 
 permissions:
   contents: write
