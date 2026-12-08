@@ -7,12 +7,14 @@ import re
 import socket
 import subprocess
 import sys
+import threading
 import time
 from urllib.error import URLError
 from urllib.request import ProxyHandler, build_opener
 
 RELAY = "uptermd.upterm.dev"
-MODELS = {"Cyclone-Labs/Glittering-Inferno-31B", "Glittering-Inferno-31B-Q8_0"}
+# Keep the llama.cpp service worker on its own origin when the server changes to Gradio.
+BROWSER_HOSTS = {"Cyclone-Labs/Glittering-Inferno-31B": "localhost", "Glittering-Inferno-31B-Q8_0": "127.0.0.1"}
 REMOTE_PORT = 18764
 
 
@@ -33,6 +35,20 @@ def ssh_target():
             f"{session}@{RELAY}"]
 
 
+def forward_chat_errors(stream, output, ready):
+    # The readiness probe opens one SSH channel before each HTTP request.
+    refused = re.compile(
+        rb"channel [0-9]+: open failed: connect failed: (?:Connection refused|"
+        rb"dial tcp 127\.0\.0\.1:18764: connectex: No connection could be made "
+        rb"because the target machine actively refused it\.)"
+    )
+    for line in stream:
+        if not ready.is_set() and refused.fullmatch(line.rstrip(b"\r\n")):
+            continue
+        output.write(line)
+        output.flush()
+
+
 def chat(ssh):
     with socket.socket() as sock:
         try:
@@ -47,13 +63,20 @@ def chat(ssh):
     command = [*ssh[:-1], "-T", "-o", "ExitOnForwardFailure=yes", "-L", forward, ssh[-1],
                r"pwsh -NoLogo -NoProfile -File I:\Apps\LimeNow\GlitteringInferno\chat.ps1 -Web"]
     http = build_opener(ProxyHandler({}))
-    with subprocess.Popen(command, stdin=subprocess.DEVNULL) as tunnel:
+    print("Waiting for the chat server on Windows…", flush=True)
+    ready = threading.Event()
+    with subprocess.Popen(command, stdin=subprocess.DEVNULL, stderr=subprocess.PIPE) as tunnel:
+        errors = threading.Thread(target=forward_chat_errors, args=(tunnel.stderr, sys.stderr.buffer, ready), daemon=True)
+        errors.start()
         try:
             while tunnel.poll() is None:
                 try:
                     with http.open(url + "/v1/models", timeout=2) as reply:
                         models = json.load(reply)["data"]
-                    if any(item.get("id") in MODELS for item in models):
+                    host = next((BROWSER_HOSTS[item["id"]] for item in models if item.get("id") in BROWSER_HOSTS), None)
+                    if host:
+                        ready.set()
+                        url = f"http://{host}:{port}"
                         print(f"Chat is ready at {url}. Keep this terminal open.", flush=True)
                         subprocess.run(["open", url], check=False)
                         return tunnel.wait()
@@ -64,6 +87,8 @@ def chat(ssh):
         finally:
             if tunnel.poll() is None:
                 tunnel.terminate()
+            tunnel.wait()
+            errors.join()
 
 
 def main():

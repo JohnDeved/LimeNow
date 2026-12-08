@@ -10,7 +10,7 @@ Run `limessh` for a Windows shell or `limessh chat` for Glittering Inferno in yo
 
 ## Browser chat
 
-Run `limessh chat` on the Mac and keep that terminal open. It starts the server on Windows loopback port 18764, or attaches to an existing server for the same model. Once ready, it opens a Mac loopback URL forwarded over SSH. Ctrl+C closes that connection. Closing the connection that started the server also ends inference for other attached browsers. A new tunnel can have a different local URL.
+Run `limessh chat` on the Mac and keep that terminal open. It starts the server on Windows loopback port 18764, or attaches to an existing server for the same model. Once ready, it opens a Mac loopback URL forwarded over SSH. Ctrl+C closes that connection. Closing the connection that started the server also ends inference for other attached browsers. A new tunnel can have a different local port. Use the URL printed by the launcher. The original model’s Gradio interface opens on `localhost`, and the llama.cpp interface opens on `127.0.0.1` so their browser caches stay separate.
 
 ### Original BF16 model
 
