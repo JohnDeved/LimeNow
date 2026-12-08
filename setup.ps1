@@ -2591,14 +2591,14 @@ try {
     Repair-VSCode
     Repair-WindowsTerminal
     Ensure-DeveloperEnvironment
+    Ensure-GitHubCliAuthentication
+    Ensure-LimeSshRemoteAccess
     Repair-CodexCli
     Ensure-CodexLauncher
     Repair-Chromium
     Ensure-ChromiumLauncher
     Ensure-DeveloperCommandShims
     Ensure-DeveloperDesktopShortcuts
-    Ensure-GitHubCliAuthentication
-    Ensure-LimeSshRemoteAccess
     Ensure-ModrinthPersistentData
     Repair-ModrinthLauncher
     Ensure-ModrinthShortcut

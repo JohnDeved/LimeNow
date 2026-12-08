@@ -23,9 +23,12 @@ try {
         ConnectionPath = (Join-Path $root 'connection.txt')
         LimeSshPath = (Get-Process -Id $PID).Path
     }
-    $status = @{ ProcessId=$PID; Host='uptermd.upterm.dev'; Port=22; SessionId='first'; ShortSshCommand='test' }
+    $status = @{ ProcessId=$PID; Host='uptermd.upterm.dev'; Port=22; SessionId='first'; SshCommand='test'; ShortSshCommand='test' }
     $path = Join-Path $state 'session.json'
     $status | ConvertTo-Json | Set-Content -LiteralPath $path
+    $config = Join-Path $root 'config.json'
+    @{ Version = 1; Enabled = $true } | ConvertTo-Json | Set-Content -LiteralPath $config
+    & $Manager -Action Start @options | Out-Null
     & $Manager -Action Manage @options
     if ($published.Count) { throw 'An unpaired manager published its address.' }
     & $Manager -Action Share @options
@@ -33,6 +36,15 @@ try {
     $status | ConvertTo-Json | Set-Content -LiteralPath $path
     & $Manager -Action Manage @options
     if (($published -join ',') -cne 'first,replacement') { throw 'The paired manager did not publish the replacement session.' }
+    $status.SessionId = 'startup'
+    $status | ConvertTo-Json | Set-Content -LiteralPath $path
+    $running = & $Manager -Action Start @options
+    if ($running.SessionId -cne 'startup' -or ($published -join ',') -cne 'first,replacement,startup') {
+        throw 'Startup must reuse the active host and share its address with the paired Mac.'
+    }
+    @{ Version = 1; Enabled = $false } | ConvertTo-Json | Set-Content -LiteralPath $config
+    & $Manager -Action Start @options | Out-Null
+    if ($published.Count -ne 3) { throw 'Disabled enrollment published an address during startup.' }
 }
 finally {
     if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }

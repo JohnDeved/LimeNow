@@ -692,7 +692,12 @@ try {
             Configure-LimeSsh
         }
         'Start' {
-            Start-LimeSsh
+            $status = Start-LimeSsh
+            if ($Startup -and $status -and (Test-Path -LiteralPath $macPairingPath -PathType Leaf)) {
+                try { Publish-MacSession -Status $status }
+                catch { Write-RemoteAccessLog "WARNING: Mac session sharing failed: $($_.Exception.Message)" }
+            }
+            $status
         }
         'Status' {
             Remove-StaleSessionState
