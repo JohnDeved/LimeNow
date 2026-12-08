@@ -38,12 +38,35 @@ if ($Web) {
 }
 $runnerName = if ($Web) { 'llama-server.exe' } else { 'llama-cli.exe' }
 $runner = Join-Path $PSScriptRoot "runner\$runnerName"
-if (!(Test-Path -LiteralPath $runner)) { throw "Install the llama.cpp runner at $runner first." }
+$cachedRunnerDir = Join-Path $cache 'llama-b13077-vulkan'
+if (!(Test-Path -LiteralPath $runner -PathType Leaf)) {
+    $runner = Join-Path $cachedRunnerDir $runnerName
+}
 
 [IO.Directory]::CreateDirectory($cache) | Out-Null
-if (!(Test-Path -LiteralPath $model -PathType Leaf)) {
+if (!(Test-Path -LiteralPath $runner -PathType Leaf) -or !(Test-Path -LiteralPath $model -PathType Leaf)) {
     $lock = [IO.File]::Open("$model.lock", 'OpenOrCreate', 'ReadWrite', 'None')
     try {
+        if (!(Test-Path -LiteralPath $runner -PathType Leaf)) {
+            $stage = Join-Path $cache ('runner-' + [guid]::NewGuid().ToString('N'))
+            $null = New-Item -ItemType Directory -Path $stage
+            try {
+                Write-Host 'Downloading the llama.cpp Vulkan runner (b13077)...'
+                $zip = Join-Path $stage 'runner.zip'
+                Invoke-WebRequest 'https://github.com/ggml-org/llama.cpp/releases/download/b13077/llama-b13077-bin-win-vulkan-x64.zip' -OutFile $zip
+                if ((Get-FileHash -LiteralPath $zip).Hash -ne 'fa068c7ffe6c52a3f4b1ecc91e169078f4790a0b171666e8f9990bd6078386ee') {
+                    throw 'Runner checksum mismatch.'
+                }
+                $expanded = Join-Path $stage 'expanded'
+                Expand-Archive -LiteralPath $zip -DestinationPath $expanded
+                foreach ($name in @('llama-server.exe', 'llama-cli.exe')) {
+                    if (!(Test-Path -LiteralPath (Join-Path $expanded $name) -PathType Leaf)) { throw "Runner archive is missing $name." }
+                }
+                [IO.Directory]::Move($expanded, $cachedRunnerDir)
+            } finally {
+                Remove-Item -LiteralPath $stage -Recurse -Force
+            }
+        }
         if (!(Test-Path -LiteralPath $model)) {
             Write-Host "Downloading Glittering Inferno 31B Q8_0 (32.64 GB) to $cache"
             $part = "$model.part"
@@ -63,9 +86,14 @@ if (!(Test-Path -LiteralPath $model -PathType Leaf)) {
 if ((Get-Item -LiteralPath $model).Length -ne $size) {
     throw "Cached model has the wrong length. Move it out of $cache and relaunch."
 }
+$chatOptions = @('--reasoning', 'off')
+$template = Join-Path $PSScriptRoot 'chat-template.jinja'
+if (Test-Path -LiteralPath $template -PathType Leaf) {
+    $chatOptions += @('--jinja', '--chat-template-file', $template)
+}
 if ($Web) {
-    & $runner -m $model -c 2048 -ngl auto -np 1 --alias $modelAlias --host 127.0.0.1 --port $port --cors-origins localhost
+    & $runner -m $model -c 2048 -ngl auto -np 1 --alias $modelAlias --host 127.0.0.1 --port $port --cors-origins localhost @chatOptions
 } else {
-    & $runner -m $model -c 2048 -ngl auto --simple-io @args
+    & $runner -m $model -c 2048 -ngl auto --simple-io @chatOptions @args
 }
 exit $LASTEXITCODE

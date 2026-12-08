@@ -12,6 +12,12 @@ Run `limessh` for a Windows shell or `limessh chat` for Glittering Inferno in yo
 
 Run `limessh chat` on the Mac and keep that terminal open. It starts the server on Windows loopback port 18764, or attaches to an existing server for the same model. Once ready, it opens a Mac loopback URL forwarded over SSH. Ctrl+C closes that connection. Closing the connection that started the server also ends inference for other attached browsers. A new tunnel can have a different local port. Use the URL printed by the launcher. The original model’s Gradio interface opens on `localhost`, and the llama.cpp interface opens on `127.0.0.1` so their browser caches stay separate.
 
+### GPU chat with Q8_0
+
+From a LimeNow checkout on Windows, copy `tools/Start-GlitteringInferno.ps1` to `I:\Apps\LimeNow\GlitteringInferno\chat.ps1`. On first use the launcher downloads the 32.64 GB Glittering Inferno Q8_0 file and the pinned [Windows Vulkan runner b13077](https://github.com/ggml-org/llama.cpp/releases/tag/b13077) to the Windows Downloads folder. Both downloads are checksum-verified. A portable runner already installed in the persistent `runner` folder takes precedence.
+
+The launcher uses a 2,048-token context, disables thinking, and fits layers to the GPU. For a custom chat profile, place your model-compatible Jinja template beside `chat.ps1` as `chat-template.jinja`. Otherwise the runner uses the GGUF's embedded template. Exit any existing terminal chat before starting a web server so the GPU memory is available.
+
 ### Original BF16 model
 
 To serve the [original Cyclone Labs checkpoint](https://huggingface.co/Cyclone-Labs/Glittering-Inferno-31B/tree/3c02ccf2b02c84c10345a50b8672315b091a9d1f), run these commands from a LimeNow checkout on Windows:
@@ -26,9 +32,3 @@ Copy-Item tools/original-inferno/chat.ps1 "$chat\chat.ps1"
 Only the launcher and Python source need persistent space. On first launch the script installs a private CUDA-enabled Python runtime under `Downloads\GlitteringInferno\original`. It downloads the pinned tokenizer, chat template, and 13 verified BF16 weight shards (62.55 GB total for weights). When disk space is tight it releases temporary shards after loading them and downloads them again on the next launch. Allow time for this step after a session reset.
 
 The native runner keeps the weights in BF16 and uses system RAM for the layers that exceed its GPU memory budget. It uses a 2,048-token chat context. Run the Windows launcher without `-Web` for terminal chat. Exit it with `/exit` before switching to browser chat.
-
-### Optional Q8_0 model
-
-The optional chat command expects the Windows llama.cpp Vulkan runner in `I:\Apps\LimeNow\GlitteringInferno\runner`. The tested build is [b13077](https://github.com/ggml-org/llama.cpp/releases/tag/b13077), Windows Vulkan x64. The ZIP has SHA-256 `fa068c7ffe6c52a3f4b1ecc91e169078f4790a0b171666e8f9990bd6078386ee`. Copy `tools/Start-GlitteringInferno.ps1` to `I:\Apps\LimeNow\GlitteringInferno\chat.ps1`.
-
-Exit any terminal chat using this model before starting the web server to release its GPU memory. The launcher reuses the 32.64 GB Q8_0 download in the Windows Downloads folder and resumes interrupted downloads. It checks the SHA-256 before promoting a new download. The launcher uses a 2,048-token context and lets llama.cpp fit GPU layers to the available memory. On a GeForce NOW session reporting 48 GiB of dedicated GPU memory, it offloaded all 61 layers of the Q8_0 model.
