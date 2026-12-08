@@ -42,6 +42,11 @@ try {
     if ($running.SessionId -cne 'startup' -or ($published -join ',') -cne 'first,replacement,startup') {
         throw 'Startup must reuse the active host and share its address with the paired Mac.'
     }
+    Set-Content -LiteralPath (Join-Path $root 'mac-pairing.txt') -Value 'other-owner'
+    $sharingFailed = $false
+    try { & $Manager -Action Start @options | Out-Null }
+    catch { $sharingFailed = $_.Exception.Message -like '*Mac session sharing failed*' }
+    if (-not $sharingFailed) { throw 'Startup reported success after paired session publication failed.' }
     @{ Version = 1; Enabled = $false } | ConvertTo-Json | Set-Content -LiteralPath $config
     & $Manager -Action Start @options | Out-Null
     if ($published.Count -ne 3) { throw 'Disabled enrollment published an address during startup.' }

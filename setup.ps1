@@ -13,7 +13,7 @@ $setupRoot = 'I:\Apps\SalsaNOW\EasySetup'
 $limeNowAppsRoot = 'I:\Apps\LimeNow'
 $nodeRoot = Join-Path $limeNowAppsRoot 'NodeJS'
 $npmGlobalRoot = Join-Path $limeNowAppsRoot 'NpmGlobal'
-$npmCacheRoot = Join-Path $limeNowAppsRoot 'NpmCache'
+$npmCacheRoot = Join-Path ([IO.Path]::GetTempPath()) 'LimeNow\NpmCache'
 $codexRoot = Join-Path $limeNowAppsRoot 'Codex'
 $codexBinRoot = Join-Path $codexRoot 'bin'
 $codexStateManager = Join-Path $codexRoot 'codex-state.ps1'
@@ -2231,8 +2231,18 @@ function Ensure-LimeSshRemoteAccess {
         $configPath = Join-Path $limeSshRoot 'config.json'
         if ($Startup) {
             if (Test-Path -LiteralPath $configPath) {
-                & $limeSshManager -Action Start -Startup -InstallRoot $limeSshRoot | Out-Null
-                Write-SetupLog 'Verified configured LimeSSH remote access.'
+                for ($attempt = 1; $attempt -le 3; $attempt++) {
+                    try {
+                        $session = & $limeSshManager -Action Start -Startup -InstallRoot $limeSshRoot
+                        if ($session.SessionId) { Write-SetupLog 'Verified configured LimeSSH remote access.' }
+                        break
+                    }
+                    catch {
+                        if ($attempt -eq 3) { throw }
+                        Write-SetupLog "LimeSSH startup attempt $attempt failed: $($_.Exception.Message) Retrying in 5 seconds."
+                        Start-Sleep -Seconds 5
+                    }
+                }
             }
             return
         }
@@ -2588,11 +2598,11 @@ try {
     Repair-GitHubCli
     Protect-GitHubCliConfig
     Ensure-GitHubCliLaunchers
+    Ensure-DeveloperEnvironment
+    Ensure-LimeSshRemoteAccess
+    Ensure-GitHubCliAuthentication
     Repair-VSCode
     Repair-WindowsTerminal
-    Ensure-DeveloperEnvironment
-    Ensure-GitHubCliAuthentication
-    Ensure-LimeSshRemoteAccess
     Repair-CodexCli
     Ensure-CodexLauncher
     Repair-Chromium

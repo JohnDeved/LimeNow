@@ -695,7 +695,7 @@ try {
             $status = Start-LimeSsh
             if ($Startup -and $status -and (Test-Path -LiteralPath $macPairingPath -PathType Leaf)) {
                 try { Publish-MacSession -Status $status }
-                catch { Write-RemoteAccessLog "WARNING: Mac session sharing failed: $($_.Exception.Message)" }
+                catch { throw "Mac session sharing failed: $($_.Exception.Message)" }
             }
             $status
         }
@@ -733,7 +733,7 @@ try {
 }
 catch {
     Write-RemoteAccessLog "ERROR: $($_.Exception.Message)"
-    if (-not $Startup) {
+    if (-not $Startup -or $Action -eq 'Start') {
         throw
     }
 }
