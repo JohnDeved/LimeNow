@@ -9,6 +9,7 @@ $sha = '6d880410bf3c9e29a2642bc7445fb405ef2f6d25247cb5ffa1af08fb3b050583'
 $url = "https://huggingface.co/mradermacher/Glittering-Inferno-31B-GGUF/resolve/6244a6539974127b4b2895fa65221d3fa46d17c2/$file"
 $modelAlias = 'Glittering-Inferno-31B-Q8_0'
 $port = 18764
+$contextSize = 131072
 if ($Web) {
     # Concurrent launches share one model load while the first process downloads or starts.
     $ownsServer = $false
@@ -92,8 +93,8 @@ if (Test-Path -LiteralPath $template -PathType Leaf) {
     $chatOptions += @('--jinja', '--chat-template-file', $template)
 }
 if ($Web) {
-    & $runner -m $model -c 2048 -ngl auto -np 1 --alias $modelAlias --host 127.0.0.1 --port $port --cors-origins localhost @chatOptions
+    & $runner -m $model -c $contextSize -ngl auto -np 1 --alias $modelAlias --host 127.0.0.1 --port $port --cors-origins localhost @chatOptions
 } else {
-    & $runner -m $model -c 2048 -ngl auto --simple-io @chatOptions @args
+    & $runner -m $model -c $contextSize -ngl auto --simple-io @chatOptions @args
 }
 exit $LASTEXITCODE

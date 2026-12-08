@@ -16,7 +16,7 @@ Run `limessh chat` on the Mac and keep that terminal open. It starts the server 
 
 From a LimeNow checkout on Windows, copy `tools/Start-GlitteringInferno.ps1` to `I:\Apps\LimeNow\GlitteringInferno\chat.ps1`. On first use the launcher downloads the 32.64 GB Glittering Inferno Q8_0 file and the pinned [Windows Vulkan runner b13077](https://github.com/ggml-org/llama.cpp/releases/tag/b13077) to the Windows Downloads folder. Both downloads are checksum-verified. A portable runner already installed in the persistent `runner` folder takes precedence.
 
-The launcher uses a 2,048-token context, disables thinking, and fits layers to the GPU. For a custom chat profile, place your model-compatible Jinja template beside `chat.ps1` as `chat-template.jinja`. Otherwise the runner uses the GGUF's embedded template. Exit any existing terminal chat before starting a web server so the GPU memory is available.
+The Q8_0 launcher uses a 131,072-token context, disables thinking, and fits layers to the GPU. For a custom chat profile, place your model-compatible Jinja template beside `chat.ps1` as `chat-template.jinja`. Otherwise the runner uses the GGUF's embedded template. Exit any existing terminal chat before starting a web server so the GPU memory is available.
 
 ### Original BF16 model
 
