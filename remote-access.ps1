@@ -511,6 +511,10 @@ function Manage-LimeSsh {
 
         Write-Host ''
         Write-Host '[C] Copy SSH command'
+        $macShare = Join-Path $InstallRoot 'Share-LimeSshSession.ps1'
+        if (Test-Path -LiteralPath $macShare -PathType Leaf) {
+            Write-Host '[M] Share current session with Mac'
+        }
         Write-Host '[K] Refresh GitHub keys and restart'
         Write-Host '[R] Retry / restart session'
         Write-Host '[G] Configure enrollment'
@@ -524,6 +528,12 @@ function Manage-LimeSsh {
         switch ($selection) {
             'C' {
                 [void](Copy-LimeSshCommand)
+            }
+            'M' {
+                if (Test-Path -LiteralPath $macShare -PathType Leaf) {
+                    try { & $macShare -InstallRoot $InstallRoot }
+                    catch { Write-Warning $_.Exception.Message }
+                }
             }
             'K' {
                 [void](Restart-LimeSsh -Reason 'Refreshing configured public keys.')
