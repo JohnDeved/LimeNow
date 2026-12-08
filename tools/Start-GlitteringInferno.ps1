@@ -64,8 +64,8 @@ if ((Get-Item -LiteralPath $model).Length -ne $size) {
     throw "Cached model has the wrong length. Move it out of $cache and relaunch."
 }
 if ($Web) {
-    & $runner -m $model -c 2048 -ngl 24 -np 1 --alias $modelAlias --host 127.0.0.1 --port $port --cors-origins localhost
+    & $runner -m $model -c 2048 -ngl auto -np 1 --alias $modelAlias --host 127.0.0.1 --port $port --cors-origins localhost
 } else {
-    & $runner -m $model -c 2048 -ngl 24 --simple-io @args
+    & $runner -m $model -c 2048 -ngl auto --simple-io @args
 }
 exit $LASTEXITCODE
