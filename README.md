@@ -92,6 +92,9 @@ See [KoboldCpp setup and compatibility](docs/koboldcpp.md).
 
 ### Remote development preview
 
+On macOS, `limessh` opens the private session you last shared, and `limessh chat`
+opens its local model in your browser. See [Mac pairing and chat setup](docs/mac-limessh.md).
+
 LimeNow includes an opt-in LimeSSH preview for normal OpenSSH clients. It runs
 as the current GFN user, creates an outbound reverse tunnel, and authorizes only
 the public keys published by a configured GitHub username or a public key pasted

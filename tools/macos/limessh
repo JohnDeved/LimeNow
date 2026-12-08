@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Open the shell or browser chat for the LimeSSH session shared with this Mac."""
+import errno
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import time
+from urllib.error import URLError
+from urllib.request import ProxyHandler, build_opener
+
+RELAY = "uptermd.upterm.dev"
+MODEL = "Glittering-Inferno-31B-Q8_0"
+REMOTE_PORT = 18764
+
+
+def gh(*args):
+    return subprocess.check_output(["gh", *args], text=True).strip()
+
+
+def ssh_target():
+    owner = gh("api", "--hostname", "github.com", "user", "--jq", ".login")
+    repo = f"github.com/{owner}/limessh-sessions"
+    if gh("repo", "view", repo, "--json", "visibility", "--jq", ".visibility") != "PRIVATE":
+        raise ValueError(f"{repo} must be private")
+    session = gh("variable", "get", "LIMESSH_SESSION", "--repo", repo)
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}", session):
+        raise ValueError("Invalid LimeSSH session ID")
+    return ["ssh", "-o", "ForwardAgent=no", "-o", "ServerAliveInterval=30",
+            "-o", f"HostKeyAlias=limessh-{session}", "-o", "StrictHostKeyChecking=accept-new",
+            f"{session}@{RELAY}"]
+
+
+def chat(ssh):
+    with socket.socket() as sock:
+        try:
+            sock.bind(("127.0.0.1", REMOTE_PORT))
+        except OSError as error:
+            if error.errno != errno.EADDRINUSE:
+                raise
+            sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    forward = f"127.0.0.1:{port}:127.0.0.1:{REMOTE_PORT}"
+    command = [*ssh[:-1], "-T", "-o", "ExitOnForwardFailure=yes", "-L", forward, ssh[-1],
+               r"pwsh -NoLogo -NoProfile -File I:\Apps\LimeNow\GlitteringInferno\chat.ps1 -Web"]
+    http = build_opener(ProxyHandler({}))
+    with subprocess.Popen(command, stdin=subprocess.DEVNULL) as tunnel:
+        try:
+            while tunnel.poll() is None:
+                try:
+                    with http.open(url + "/v1/models", timeout=2) as reply:
+                        models = json.load(reply)["data"]
+                    if any(item.get("id") == MODEL for item in models):
+                        print(f"Chat is ready at {url}. Keep this terminal open.", flush=True)
+                        subprocess.run(["open", url], check=False)
+                        return tunnel.wait()
+                except (URLError, OSError):
+                    pass
+                time.sleep(2)
+            raise RuntimeError(f"Chat connection closed before the model became ready (SSH exit {tunnel.returncode}).")
+        finally:
+            if tunnel.poll() is None:
+                tunnel.terminate()
+
+
+def main():
+    args = sys.argv[1:]
+    if args in (["--help"], ["-h"]):
+        print("Usage: limessh [chat]")
+        return 0
+    if args not in ([], ["chat"]):
+        print("Usage: limessh [chat]", file=sys.stderr)
+        return 2
+    ssh = ssh_target()
+    if args:
+        return chat(ssh)
+    os.execvp("ssh", ssh)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        sys.exit(f"limessh: {error}. Check GitHub sign-in and share the current session on Windows.")
