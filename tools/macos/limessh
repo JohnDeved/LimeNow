@@ -12,7 +12,7 @@ from urllib.error import URLError
 from urllib.request import ProxyHandler, build_opener
 
 RELAY = "uptermd.upterm.dev"
-MODEL = "Glittering-Inferno-31B-Q8_0"
+MODELS = {"Cyclone-Labs/Glittering-Inferno-31B", "Glittering-Inferno-31B-Q8_0"}
 REMOTE_PORT = 18764
 
 
@@ -53,7 +53,7 @@ def chat(ssh):
                 try:
                     with http.open(url + "/v1/models", timeout=2) as reply:
                         models = json.load(reply)["data"]
-                    if any(item.get("id") == MODEL for item in models):
+                    if any(item.get("id") in MODELS for item in models):
                         print(f"Chat is ready at {url}. Keep this terminal open.", flush=True)
                         subprocess.run(["open", url], check=False)
                         return tunnel.wait()
